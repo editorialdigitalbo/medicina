@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editorial Digital Bo — Biblioteca Médica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Playfair+Display:wght@600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =============================================
+       VARIABLES & RESET
+    ============================================= */
+    :root {
+      --bg:          #f4f7fb;
+      --surface:     #ffffff;
+      --primary:     #2b7be0;
+      --primary-dim: #ddeeff;
+      --green:       #2ecc8a;
+      --green-dim:   #d4f5e9;
+      --rose:        #e05f7b;
+      --rose-dim:    #fde8ed;
+      --text:        #1a2640;
+      --muted:       #7a8ba8;
+      --border:      #e2eaf4;
+      --shadow:      0 2px 16px rgba(43,123,224,.10);
+      --shadow-hover:0 8px 32px rgba(43,123,224,.18);
+      --radius:      16px;
+      --radius-sm:   10px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow: hidden; /* bloqueado hasta que ingresen la clave */
+    }
+
+    /* =============================================
+       OVERLAY DE ACCESO
+    ============================================= */
+    .content-hidden { display: none; }
+
+    #accessOverlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.5s ease;
+    }
+
+    .access-card {
+      background: white;
+      padding: 2.5rem 2rem;
+      border-radius: 1rem;
+      text-align: center;
+      width: 90%;
+      max-width: 360px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .access-icon { font-size: 2rem; }
+
+    .access-card h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      color: var(--text);
+    }
+
+    .access-card p {
+      font-size: .9rem;
+      color: var(--muted);
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .access-card input[type="text"] {
+      width: 100%;
+      padding: 10px 14px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+
+    .access-card input[type="text"]:focus {
+      border-color: var(--primary);
+    }
+
+    #errorMessage {
+      color: #e05f7b;
+      font-size: .82rem;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .access-card button {
+      margin-top: 4px;
+      padding: 11px 20px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background .2s;
+    }
+
+    .access-card button:hover { background: #1c6bcc; }
+
+    /* =============================================
+       BANNER
+    ============================================= */
+    .banner {
+      width: 100%;
+      max-height: 260px;
+      overflow: hidden;
+      position: relative;
+      background: linear-gradient(135deg, #1c5fb5 0%, #2ecc8a 100%);
+    }
+
+    .banner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .banner-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      min-height: 180px;
+      padding: 32px 20px;
+      text-align: center;
+      color: #fff;
+    }
+
+    .banner-fallback h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.6rem, 5vw, 2.8rem);
+      letter-spacing: -.5px;
+      line-height: 1.2;
+    }
+
+    .banner-fallback p {
+      margin-top: 8px;
+      font-size: .95rem;
+      opacity: .85;
+      font-weight: 300;
+    }
+
+    .banner::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(28,95,181,.35) 0%, rgba(28,95,181,.0) 60%);
+      pointer-events: none;
+    }
+
+    /* =============================================
+       CARRUSEL
+    ============================================= */
+    .carrusel-container {
+      width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      background: transparent;
+      padding: 10px 0;
+    }
+
+    .carrusel-track {
+      display: inline-block;
+      font-size: 14px;
+      color: #808080;
+      font-family: inherit;
+      animation: desplazar 600s linear infinite;
+    }
+
+    .item-carrusel { display: inline-block; }
+
+    @keyframes desplazar {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+
+    /* =============================================
+       LAYOUT PRINCIPAL
+    ============================================= */
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 16px 60px;
+    }
+
+    .page-header {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 20px;
+    }
+
+    .page-header h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.45rem;
+      color: var(--text);
+    }
+
+    .page-header p {
+      font-size: .85rem;
+      color: var(--muted);
+    }
+
+    /* =============================================
+       BARRA DE BÚSQUEDA
+    ============================================= */
+    .search-wrap {
+      position: relative;
+      margin-bottom: 24px;
+    }
+
+    .search-wrap svg {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    #searchInput {
+      width: 100%;
+      padding: 14px 16px 14px 44px;
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+
+    #searchInput::placeholder { color: var(--muted); }
+
+    #searchInput:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(43,123,224,.12);
+    }
+
+    #resultCount {
+      font-size: .8rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+      padding-left: 4px;
+    }
+
+    /* =============================================
+       GRID DE TARJETAS
+    ============================================= */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 360px) {
+      .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 18px 12px 16px;
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1.5px solid var(--border);
+      text-decoration: none;
+      color: var(--text);
+      box-shadow: var(--shadow);
+      transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+      cursor: pointer;
+      text-align: center;
+      animation: fadeUp .35s ease both;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-hover);
+      border-color: transparent;
+    }
+
+    .card-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      flex-shrink: 0;
+      transition: transform .22s ease;
+    }
+
+    .card:hover .card-icon { transform: scale(1.1); }
+
+    .card-label {
+      font-size: .78rem;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    .card-arrow {
+      font-size: .65rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .color-blue  .card-icon { background: var(--primary-dim); color: var(--primary); }
+    .color-blue:hover  { background: #f0f6ff; }
+
+    .color-green .card-icon { background: var(--green-dim); color: #1aaa6e; }
+    .color-green:hover { background: #f0fdf7; }
+
+    .color-rose  .card-icon { background: var(--rose-dim); color: var(--rose); }
+    .color-rose:hover  { background: #fff5f7; }
+
+    /* =============================================
+       SIN RESULTADOS
+    ============================================= */
+    #noResults {
+      display: none;
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+
+    #noResults svg { margin-bottom: 12px; }
+    #noResults p   { font-size: .95rem; }
+
+    /* =============================================
+       FOOTER
+    ============================================= */
+    footer {
+      text-align: center;
+      padding: 24px 16px;
+      font-size: .75rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      margin-top: 40px;
+    }
+
+    /* =============================================
+       ANIMACIÓN DE ENTRADA
+    ============================================= */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card:nth-child(1)  { animation-delay: .03s }
+    .card:nth-child(2)  { animation-delay: .06s }
+    .card:nth-child(3)  { animation-delay: .09s }
+    .card:nth-child(4)  { animation-delay: .12s }
+    .card:nth-child(5)  { animation-delay: .15s }
+    .card:nth-child(6)  { animation-delay: .18s }
+    .card:nth-child(7)  { animation-delay: .21s }
+    .card:nth-child(8)  { animation-delay: .24s }
+    .card:nth-child(9)  { animation-delay: .27s }
+    .card:nth-child(10) { animation-delay: .30s }
+  </style>
+</head>
+<body>
+
+  <!-- 1. OVERLAY DE ACCESO -->
+  <div id="accessOverlay">
+    <div class="access-card">
+      <span class="access-icon">🩺</span>
+      <h2>Área Privada</h2>
+      <p>Introduce la clave para continuar.</p>
+      <div class="input-group">
+        <input type="text" id="passInput" placeholder="Palabra clave..." autocomplete="off" />
+        <div id="errorMessage">Clave incorrecta.</div>
+      </div>
+      <button id="accessBtn">Entrar</button>
+    </div>
+  </div>
+
+  <!-- 2. CONTENIDO PRINCIPAL (oculto hasta ingresar la clave) -->
+  <div id="mainContent" class="content-hidden">
+
+    <!-- BANNER SUPERIOR -->
+    <div class="banner">
+      <img
+        src="/imagenes/banner.jpg"
+        alt="Medicina Digital — Biblioteca Médica"
+        onerror="this.style.display='none'; document.querySelector('.banner-fallback').style.display='flex';"
+      />
+      <div class="banner-fallback" style="display:none;">
+        <h1>Medicina Digital 🩺</h1>
+        <p>Biblioteca de Recursos Médicos - 72614777</p>
+        <p>Gracias por comprar su acceso</p>
+      </div>
+    </div>
+
+    <!-- CARRUSEL -->
+    <div class="carrusel-container">
+      <div class="carrusel-track" id="carrusel"></div>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main>
+
+      <div class="page-header">
+        <h2>Biblioteca Médica</h2>
+        <p>Accede a tus recursos organizados por especialidad</p>
+      </div>
+
+      <!-- BARRA DE BÚSQUEDA -->
+      <div class="search-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input
+          type="search"
+          id="searchInput"
+          placeholder="Buscar especialidad…"
+          autocomplete="off"
+          aria-label="Buscar carpeta"
+        />
+      </div>
+
+      <div id="resultCount"></div>
+
+      <!-- GRID DE CARPETAS -->
+      <div class="grid" id="cardGrid">
+
+        <!-- ══════ GRUPO CELESTE (azul) ══════ -->
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1NCDS8Rko2ZfN-9D-yvjDnEpPMwn3iIeV?usp=sharing" target="_blank" rel="noopener" data-name="acupuntura">
+          <div class="card-icon">🪡</div>
+          <span class="card-label">Acupuntura</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/142JdXsHCgCjFCu_yzVEAflfW1jTBr9lV?usp=sharing" target="_blank" rel="noopener" data-name="alergologia">
+          <div class="card-icon">🌿</div>
+          <span class="card-label">Alergología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1mIXXKt6OjHFpKOzgp9kbnF5oXAndIs63?usp=sharing" target="_blank" rel="noopener" data-name="anatomia">
+          <div class="card-icon">🦴</div>
+          <span class="card-label">Anatomía</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1Sq_LWaSNTXbOnDIyF1SmiiuKienVWjUF?usp=sharing" target="_blank" rel="noopener" data-name="anatomia patologica">
+          <div class="card-icon">🔬</div>
+          <span class="card-label">Anatomía Patológica</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1TFQSvZvpHxk_DRZeSJMmyO-o8yBqLayx?usp=sharing" target="_blank" rel="noopener" data-name="anestesiologia">
+          <div class="card-icon">💉</div>
+          <span class="card-label">Anestesiología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1u4qo7RGbup8n_-6ZDORPbPRvBCI1PeYp?usp=sharing" target="_blank" rel="noopener" data-name="biologia">
+          <div class="card-icon">🧬</div>
+          <span class="card-label">Biología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1uQhxkyFTsFHmBItbzdvTikK_YA5aZJZ8?usp=sharing" target="_blank" rel="noopener" data-name="biologia celular">
+          <div class="card-icon">🦠</div>
+          <span class="card-label">Biología Celular</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1A8o09ICxK-fpOS_AW1FIpKm6EQrDymr_?usp=sharing" target="_blank" rel="noopener" data-name="bioquimica">
+          <div class="card-icon">⚗️</div>
+          <span class="card-label">Bioquímica</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1Tjln3l06ZAgYeCl-o-Fmoe0VwHnah1Y_?usp=sharing" target="_blank" rel="noopener" data-name="cardiologia">
+          <div class="card-icon">❤️</div>
+          <span class="card-label">Cardiología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1sd0oj-hQDxINRQDgAIs533BEG8nVwOFg?usp=sharing" target="_blank" rel="noopener" data-name="ciencias de la salud en el deporte">
+          <div class="card-icon">🏃</div>
+          <span class="card-label">Ciencias de la Salud en el Deporte</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/1tfgG_GYHmqvFYEmJP9nDsejtK55VOovx?usp=sharing" target="_blank" rel="noopener" data-name="cirugia">
+          <div class="card-icon">🔪</div>
+          <span class="card-label">Cirugía</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/11GYGfWrkKIWDR0oaPvdJIXvk5yzOG8Nb?usp=sharing" target="_blank" rel="noopener" data-name="cirugia plastica">
+          <div class="card-icon">✨</div>
+          <span class="card-label">Cirugía Plástica</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-blue" href="https://drive.google.com/drive/folders/170_Wvoc3VJmPKg-brzRJqZaBxomehSqp?usp=sharing" target="_blank" rel="noopener" data-name="cursos crash">
+          <div class="card-icon">⚡</div>
+          <span class="card-label">Cursos Crash</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <!-- ══════ GRUPO VERDE ══════ -->
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1Rd8rxCimF8MUpHkJBwYKtt0BbL9crrP5?usp=sharing" target="_blank" rel="noopener" data-name="dermatologia">
+          <div class="card-icon">🩹</div>
+          <span class="card-label">Dermatología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1GT4FLc2QiaS0MCW9yAoLPOLTZ1JUQZ5J?usp=sharing" target="_blank" rel="noopener" data-name="diccionarios y terminologia">
+          <div class="card-icon">📖</div>
+          <span class="card-label">Diccionarios y Terminología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1-ciy2YlPQ8yBf4tvrN5O8xf6MSzb44K_?usp=sharing" target="_blank" rel="noopener" data-name="embriologia">
+          <div class="card-icon">🥚</div>
+          <span class="card-label">Embriología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1gFjFKs3S8u-qiwVMzftdhvt-EKrhan6B?usp=sharing" target="_blank" rel="noopener" data-name="endocrinologia">
+          <div class="card-icon">⚖️</div>
+          <span class="card-label">Endocrinología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1EWfTJtIn8-SMgxXPbYJ4s7YlhsedS3uf?usp=sharing" target="_blank" rel="noopener" data-name="enfermeria y vacunacion">
+          <div class="card-icon">💊</div>
+          <span class="card-label">Enfermería y Vacunación</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1Hv7EovoPAGBO46yy_WZUuMyp1bIxJZBj?usp=sharing" target="_blank" rel="noopener" data-name="epidemiologia y salud publica">
+          <div class="card-icon">🌍</div>
+          <span class="card-label">Epidemiología y Salud Pública</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/11NkFEFyuaEvzr8Am9d7b1Rc7Kf6Ol3kK?usp=sharing" target="_blank" rel="noopener" data-name="farmacologia">
+          <div class="card-icon">🧪</div>
+          <span class="card-label">Farmacología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1cDHcwqfhLzX5TbbF2InuLsfIvawP7COx?usp=sharing" target="_blank" rel="noopener" data-name="fisiologia">
+          <div class="card-icon">🫀</div>
+          <span class="card-label">Fisiología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1NnJn8k8LtQ3OQLK7DiexnViWnRif1u9R?usp=sharing" target="_blank" rel="noopener" data-name="gastroenterologia">
+          <div class="card-icon">🫃</div>
+          <span class="card-label">Gastroenterología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1mPjGZ1wVHzH7rMYMCqtjtnFWepBxkejQ?usp=sharing" target="_blank" rel="noopener" data-name="genetica">
+          <div class="card-icon">🧫</div>
+          <span class="card-label">Genética</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1Ld6kxRHvQlg-d_6Otip-4oS0yXRnTCWT?usp=sharing" target="_blank" rel="noopener" data-name="geriatria">
+          <div class="card-icon">👴</div>
+          <span class="card-label">Geriatría</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1uxtZH5T8NWqhp26ZzWjVdTiQWp3K7yOr?usp=sharing" target="_blank" rel="noopener" data-name="ginecologia y obstetricia">
+          <div class="card-icon">🤱</div>
+          <span class="card-label">Ginecología y Obstetricia</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1N2y2Bxm9ZMZUwJRn6UnnSi-q12C2s3uU?usp=sharing" target="_blank" rel="noopener" data-name="guias plm vademecum mnemotecnicas">
+          <div class="card-icon">📋</div>
+          <span class="card-label">Guías, PLM, Vadécum y Mnemotécnicas</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/10D3QVjtSu1taiJ3KpM7gEut5zBHdVCdi?usp=sharing" target="_blank" rel="noopener" data-name="hematologia">
+          <div class="card-icon">🩸</div>
+          <span class="card-label">Hematología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1eTX-7q-uTr5Q5WfV0oyDBYRKe361hwM9?usp=sharing" target="_blank" rel="noopener" data-name="histologia">
+          <div class="card-icon">🔭</div>
+          <span class="card-label">Histología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1CXLtpHX3CAAPm8DhBboLXXw6EY7s0Q0r?usp=sharing" target="_blank" rel="noopener" data-name="historia de la medicina">
+          <div class="card-icon">📜</div>
+          <span class="card-label">Historia de la Medicina</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1JBE1kVh2hMq-RS9AjgXg_eGvtu0hBeLl?usp=sharing" target="_blank" rel="noopener" data-name="homeopatia">
+          <div class="card-icon">🌱</div>
+          <span class="card-label">Homeopatía</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1GOxmDdfCiTMWbUyLCWtYLezgK_ZUX8vE?usp=sharing" target="_blank" rel="noopener" data-name="imagenologia">
+          <div class="card-icon">🩻</div>
+          <span class="card-label">Imagenología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1tQGh5Nas5r8te8AfNwkk3iJtIXeCfEqL?usp=sharing" target="_blank" rel="noopener" data-name="infectologia">
+          <div class="card-icon">🦠</div>
+          <span class="card-label">Infectología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1gYRgWI7wqGZFODdnECscgCLGJACWf31x?usp=sharing" target="_blank" rel="noopener" data-name="inmunologia">
+          <div class="card-icon">🛡️</div>
+          <span class="card-label">Inmunología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-green" href="https://drive.google.com/drive/folders/1xe71RcRlo5lhH8TCnMY9shS9iu3NjG9p?usp=sharing" target="_blank" rel="noopener" data-name="investigacion">
+          <div class="card-icon">🔍</div>
+          <span class="card-label">Investigación</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <!-- ══════ GRUPO ROSA ══════ -->
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/12JUzy7606OSjZ6OhlGElLdBrXElTSe3o?usp=sharing" target="_blank" rel="noopener" data-name="laboratorio">
+          <div class="card-icon">🧫</div>
+          <span class="card-label">Laboratorio</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1ntSJwDxnft4vTT387j-dbQ0vnFcva8dN?usp=sharing" target="_blank" rel="noopener" data-name="manual merck">
+          <div class="card-icon">📕</div>
+          <span class="card-label">Manual Merck</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1jLTQ_kxJEU4fbu4ZRVJgJJiKcHRKS3wn?usp=sharing" target="_blank" rel="noopener" data-name="manuales amir">
+          <div class="card-icon">📚</div>
+          <span class="card-label">Manuales - AMIR 3ed</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1RtSZz1z70qPwTDHrXaxw9hvI4k-PmFXI?usp=sharing" target="_blank" rel="noopener" data-name="medicina familiar">
+          <div class="card-icon">👨‍👩‍👧</div>
+          <span class="card-label">Medicina Familiar</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1XfyTtrh1BucZFQ4NkPQay0ZCy2XlNpb_?usp=sharing" target="_blank" rel="noopener" data-name="medicina forense y legal">
+          <div class="card-icon">⚖️</div>
+          <span class="card-label">Medicina Forense y Legal</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1ClXH7oznAdgPv-VeaJthmuqTzaKefML0?usp=sharing" target="_blank" rel="noopener" data-name="medicina interna">
+          <div class="card-icon">🏥</div>
+          <span class="card-label">Medicina Interna</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1BJKZSCZijl5-jbKQiBSpB4gCLKwfSpaP?usp=sharing" target="_blank" rel="noopener" data-name="medicina preventiva">
+          <div class="card-icon">🩺</div>
+          <span class="card-label">Medicina Preventiva</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1im9_D0fOLhVLc0RdhFpbppmoWv3WM17n?usp=sharing" target="_blank" rel="noopener" data-name="metodologia">
+          <div class="card-icon">📐</div>
+          <span class="card-label">Metodología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1Wn7UqaZZ039jRLTIEG4OqiNT2mldwcG9?usp=sharing" target="_blank" rel="noopener" data-name="microbiologia">
+          <div class="card-icon">🦠</div>
+          <span class="card-label">Microbiología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1ZpK9bCeyMz7jLo3Ii0if1Gv3MNo32ZWc?usp=sharing" target="_blank" rel="noopener" data-name="miscelaneos">
+          <div class="card-icon">📂</div>
+          <span class="card-label">Misceláneos</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1dSBN-FvlJEOXuWoriSu-Yeq2X8lAVyro?usp=sharing" target="_blank" rel="noopener" data-name="nefrologia">
+          <div class="card-icon">🫘</div>
+          <span class="card-label">Nefrología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/157-QdxErEhhbY2RWIfq12AGb2g6P72x9?usp=sharing" target="_blank" rel="noopener" data-name="neumologia">
+          <div class="card-icon">🫁</div>
+          <span class="card-label">Neumología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/11KMFA_5RZDsYx4_10ai9flgOkvXFZLJK?usp=sharing" target="_blank" rel="noopener" data-name="nutricion">
+          <div class="card-icon">🥗</div>
+          <span class="card-label">Nutrición</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1sssDDL-vgrbeRTjokeHnxFq5d3LbA3gU?usp=sharing" target="_blank" rel="noopener" data-name="oftalmologia">
+          <div class="card-icon">👁️</div>
+          <span class="card-label">Oftalmología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1FbIFe6sB_HaA_yeEtxcNGyOCuQqNohOr?usp=sharing" target="_blank" rel="noopener" data-name="pediatria">
+          <div class="card-icon">👶</div>
+          <span class="card-label">Pediatría</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1Lh9ZPsH_IQZQ-JHZezXxZq10uvZ82tzW?usp=sharing" target="_blank" rel="noopener" data-name="psicologia">
+          <div class="card-icon">🧠</div>
+          <span class="card-label">Psicología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1fxItk6HW8HSgzrJ0fkZr-146kwutpVvr?usp=sharing" target="_blank" rel="noopener" data-name="psiquiatria">
+          <div class="card-icon">💆</div>
+          <span class="card-label">Psiquiatría</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1ixfgQUjY-LZB7zXVsIwajdFm0lXCZqrh?usp=sharing" target="_blank" rel="noopener" data-name="radiologia">
+          <div class="card-icon">☢️</div>
+          <span class="card-label">Radiología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/17k6GVlFsxvzlUEonLNturcVN5oMKbIVO?usp=sharing" target="_blank" rel="noopener" data-name="rcp reanimacion cardiopulmonar">
+          <div class="card-icon">🫶</div>
+          <span class="card-label">RCP</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1X4FHFiKFcV_eAB4cj5O03Tee9_f7afMC?usp=sharing" target="_blank" rel="noopener" data-name="semiologia">
+          <div class="card-icon">📝</div>
+          <span class="card-label">Semiología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1k6h832RxOcq56mt_FH0H6i1YB8wkpNwm?usp=sharing" target="_blank" rel="noopener" data-name="sociologia">
+          <div class="card-icon">👥</div>
+          <span class="card-label">Sociología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1Ls96QhAy9-fP6fNwVBoTHKuI8pALP2R4?usp=sharing" target="_blank" rel="noopener" data-name="toxicologia">
+          <div class="card-icon">☠️</div>
+          <span class="card-label">Toxicología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1bFfW5uznDeuZXVh-L5Zh_QeC_S0iZm3j?usp=sharing" target="_blank" rel="noopener" data-name="traumatologia y ortopedia">
+          <div class="card-icon">🦿</div>
+          <span class="card-label">Traumatología y Ortopedia</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1Vg2BIW8cdGren60X_S2kkd6CCBjlxv9m?usp=sharing" target="_blank" rel="noopener" data-name="urgencias">
+          <div class="card-icon">🚨</div>
+          <span class="card-label">Urgencias</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+        <a class="card color-rose" href="https://drive.google.com/drive/folders/1oy2pL_viyJ1g_9cJNvexNN8kcA06xGCm?usp=sharing" target="_blank" rel="noopener" data-name="urologia">
+          <div class="card-icon">🩺</div>
+          <span class="card-label">Urología</span>
+          <span class="card-arrow">↗</span>
+        </a>
+
+      </div><!-- /grid -->
+
+      <!-- Mensaje sin resultados -->
+      <div id="noResults">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#b0bfce" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <p>No se encontraron resultados para "<strong id="noResultsTerm"></strong>"</p>
+      </div>
+
+    </main>
+
+    <footer>
+      Medicina Digital · Biblioteca de Recursos Médicos
+    </footer>
+
+  </div><!-- /mainContent -->
+
+
+  <!-- =============================================
+       JAVASCRIPT
+  ============================================= -->
+  <script>
+    /* ---------- CARRUSEL ---------- */
+    const palabras = [
+    "ACLS Soporte Vital Cardiovascular Avanzado 2010.pdf",
+    "Aprenda-ECG-en-un-Dia-1era-Edicion.pdf",
+    "Cardiología - Eugenio Ruesga Zamora 2ed.pdf",
+    "Cardiología - Guadalajara 6ed.pdf",
+    "Cardiología - Netter.pdf",
+    "Cardiología Clínica Autoevaluación - Guadalajara.pdf",
+    "Cardiología ECG y Arritmias.pdf",
+    "Cardiología Insuficiencia cardíaca crónica.pdf",
+    "Cardiología Protocolos Pediatría%2a.pdf",
+    "Cardiología Soporte Vital Avanzado.pdf",
+    "Consulta Rápida Cardiología - Crawford.pdf",
+    "De Bolsillo, Atención Cardiovascular de Emergencia - American Heart Association 2010.pdf",
+    "ECG Fácil - Hampton 7ed.pdf",
+    "Electrocardiografía  - Dubin.pdf",
+    "Electrocardiografía - Colombia.pdf",
+    "Electrocardiografía Básica - Bayes.pdf",
+    "Electrocardiografía Clínica - Castellano 2ed.pdf",
+    "Electrocardiograma su Interpretación Práctica - Hamm, Willems 3ed.pdf",
+    "Enfermedades Aórticas Atlas de Diagnóstico Clínico por Imagen - Hutchison.pdf",
+    "Enfermedades Pericárdicas Atlas de Diagnóstico Clínico por Imágenes - Hutchison.pdf",
+    "Esquemas Clinicos de Cardiologia - Peret Riera.pdf",
+    "Factores de Riesgo Cardiovascular - Ángel González.pdf",
+    "Fisiología Cardiovascular - LANGE 6ed.pdf",
+    "Fundamentos Cardiología - Vélez 6ed.pdf",
+    "Guía de Buena Práctica Clínica en Insuficiencia Cardiáca.pdf",
+    "Guías de manejo de enf. cardíacas y vasculares - Manual Condensado 2ed 2010.pdf",
+    "Guías de Manejo en Enfermedades Cardíacas y Vasculares - Diego Velásquez 2ed.pdf",
+    "La Alegría de leer el Electrocardiograma - López Ramírez 2ed.pdf",
+    "Manual de Urgencias Cardiovasculares - Instituto Nacional de Cardiología ''Ignacio Chávez'' 3ed.pdf",
+    "MBE - Hipertensión Arterial.pdf",
+    "Tratado de Cardiología - Braunwald 9ed.pdf",
+    "Vóxel en Cardiología - Sánchez Pérez.pdf",
+    "Atlas Grafico de Acupuntura Seirin.pdf",
+    "Alergía Elemental - Javier Fernández.pdf",
+    "## Netter's Atlas Of Human Physiology.pdf",
+    "Anatomia - ROUVIERE - TOMO1.PDF",
+    "Anatomia - ROUVIERE - TOMO2.PDF",
+    "Anatomia - ROUVIERE - TOMO3.pdf",
+    "Anatomia - ROUVIERE - TOMO4.pdf",
+    "Anatomía - Gray 2ed.pdf",
+    "Anatomía - Latarjet 4ed (Tomo 1).pdf",
+    "Anatomía - Latarjet 4ed (Tomo 2).pdf",
+    "Anatomía - Lippert.pdf",
+    "Anatomía - Moore 6ed.pdf",
+    "Anatomía - Netter 5ed.pdf",
+    "Anatomía - Sobotta (Puras imágenes).pdf",
+    "Anatomía Clínica - Netter.pdf",
+    "Anatomía Humana - García Porrero.pdf",
+    "Anatomía Humana - Martini 6ed.pdf",
+    "Anatomía Topográfica - Testut, Jacob.pdf",
+    "Anatomía y Fisiología -Saladin 6ed.pdf",
+    "Anatomía y Fisiología Cuerpo del Humano (Muy básico)%2a.pdf",
+    "Anatomía- USMLE 2ed.pdf",
+    "Atlas - Prometheus.pdf",
+    "Atlas de Anatomia Humana  - Netter - 5ed.pdf",
+    "Atlas de Anatomia I Aparato Locomotor - Werner Platzer 7ed.pdf",
+    "Atlas de Anatomia II Organos Internos - Werner Platzer 7ed.pdf",
+    "Atlas de Anatomia III Sistema Nervioso y Organos de los Sentidos - Werner Platzer 7ed.pdf",
+    "Atlas de Anatomía Humana - Rohen Yokochi 6ed.pdf",
+    "Atlas de Anatomía Humana 5ta ed [Rohen,Yokochi,Lütjen-Drecoll].pdf",
+    "Atlas del Cuerpo Humano - Frederic Martini.pdf",
+    "Atlas Fotográfico de Anatomía%2a.pdf",
+    "Compendio de Anatomía Descriptiva - Testut, Latarjet.pdf",
+    "Disección - Grant 14ed (Inglés).pdf",
+    "gray.anatomia.para.estudiantes.2__.ed.pdf",
+    "Manual y Atlas de Anatomía Aparato Locomotor - Llusá, Merí, Ruano.pdf",
+    "Nervios Craneales en la salud y enfermedad_Wilson.pdf",
+    "Netter musculoesqueletico.pdf",
+    "netter_atlas_de_neurociencia_2ed.pdf",
+    "netter_neuroanatomia_esencial.pdf",
+    "Neuroanatomia.Clinica.Waxman.pdf",
+    "Neuroanatomía Clínica, por R. Snell.pdf",
+    "Nomenclatura Anatómica Ilustrada - Feneis 5ed.pdf",
+    "Principios de Anatomía y Fisiología - Tortora 11ed.pdf",
+    "Prometheus Tomo 1 - Anatomía General y Aparato Locomotor.pdf",
+    "Prometheus Tomo 2 - Cuello y Organos Internos.pdf",
+    "Prometheus Tomo 3 - Cabeza y Neuroanatomia.pdf",
+    "Repaso de Anatomía Preguntas y Respuestas - Gray .pdf",
+    "Tecnica de disecciones y atlas de anatomia humana Negrete.pdf",
+    "Tratado de Anatomía Humana - Quiroz (Tomo I).pdf",
+    "Tratado de Anatomía Humana - Quiroz (Tomo II).pdf",
+    "Tratado de Anatomía Humana - Quiroz (Tomo III).pdf",
+    "Anatomía - Patológica - Stevens.pdf",
+    "Anatomía Patológica - Netter.pdf",
+    "Atlas Anatomía Patológica - Robbins.pdf",
+    "Compendio de Anatomía Patológica de la Glándula Mamaria%2a.pdf",
+    "Robbins.Cotran.Patologia.Estructural.y.Funcional.8ª.Edicion.pdf",
+    "Anestesiología Clínica - Cabo, Gómez, Álvarez.pdf",
+    "El ABC de la Anestesia - Luna, Hurtado, Romero.pdf",
+    "1)biologia 8va ed. La vida en la Tierra.pdf",
+    "5)biologia ed freeman.pdf",
+    "Biologia - Starr 12ed.pdf",
+    "Biologia, 7ma Ed. - Curtis.pdf",
+    "VILLEE, C. Biologia. 4ta Edicion.pdf",
+    "Atlas.de.Cirugia.Minima.Invasiva.pdf",
+    "Cirugia 1 Educacion Quirurgica ARCHUNDIA 5a Ed_booksmedicos.org.pdf",
+    "Cirugia Bases del Conocimiento Quirurgico y  Apoyo en Trauma.pdf",
+    "Cirugia Manual de Mapas Conceptuales_booksmedicos.org.pdf",
+    "Cirugia Menor en Atencion Primaria_booksmedicos.org.pdf",
+    "Cirugia.bases.del conocimiento.quirurgico.y.apoyo.en.trauma.pdf",
+    "Cirugia.Fundamentos.para.la.practica.clinico.quirurgica_booksmedicos.pdf",
+    "Diagnostico y Tratamiento Quirurgicos Doherty 13e _booksmedicos.org.pdf",
+    "Manual de Nudos Quirúrgicos.pdf",
+    "Manual_de_procedimientos_medico-quirurgicos_para_el_medico_general.pdf",
+    "Medicina.Perioperatoria.Casademont_booksmedicos.org.pdf",
+    "Nudos Basicos en Cirugia.pdf",
+    "Tecnicas.Quirurgicas.Basicas.Karim.pdf",
+    "Tratado.de.cirugia.general.pdf",
+    "0030MCVTQuimica.Organica.Wade.Vol.1.pdf",
+    "0030MCVTQuimica.Organica.Wade.Vol.2.pdf",
+    "00345322.pdf",
+    "Farmacologia - Rang y Dale 6ed.pdf",
+    "Farmacologia Clinica - Morón.pdf",
+    "Farmacologia Humana - Jesus Flores 5ed.pdf",
+    "Farmacología - Goodman&Gilman 11ed.pdf",
+    "Farmacología - Harvey, Champe 4ed.pdf",
+    "Farmacología - Harvey, Champe 5ed.pdf",
+    "Farmacología - USMLE 2ed.pdf",
+    "Farmacología - USMLER 2ed.pdf",
+    "Farmacología - Velazquez 18ed.pdf",
+    "Farmacología Básica - Carmine Pascuzzo.pdf",
+    "Farmacología Básica y Clínica - Katzung 11ed.pdf",
+    "Farmacología Ilustrada - Netter.pdf",
+    "Farmacología Texto y Atlas - Lüllmann 6ed.pdf",
+    "introduccion.a.la.microbiologia.tortora_.pdf",
+    "Manual de Farmacología Básica y Clínica - Aristil 5ed.pdf",
+    "Quimica Organica 7ª Edicion McMurry.pdf",
+    "Anatomía Radiológica - Möller, Reif.pdf",
+    "Apuntes de diagnostico por imagen Andrade.pdf",
+    "Apuntes de diagnóstico por imagen - Jaime Andrade.pdf",
+    "Atlas de Anatomia Humana Radiologica - András Csillag.pdf",
+    "Atlas de Anatomía Humana por Técnicas de imagen - Weir 4ed.pdf",
+    "Atlas Posiciones Radiográficas Procedimientos Radiológicos - Merrill (3 Volumenes Juntos).pdf",
+    "Casos Clínicos en Imágenes - CTO García.pdf",
+    "Diagnostico por Imagen Compendio de Radiología Clínica - Pedrosa.pdf",
+    "Diagnóstico por Imagenes en Medicina II tomo 1 y 2.pdf",
+    "Diagnóstico por TC Burgener.pdf",
+    "Ecografía Vascular - Abigail Thrush 3ed.pdf",
+    "Imagenología - Fleckenstein, Tranum 2ed.pdf",
+    "Imágenes Radiológicas Clínicas - Weir, Murray.pdf",
+    "Los 100 diagnosticos principales en cabeza y cuello.pdf",
+    "Manual de Radiología - Edwin Saldaña.pdf",
+    "Posiciones Radiológicas y Correlación Anatómica - Bontrager 5ed.pdf",
+    "Principios de Radiologia Toracica - Felson 3ed.pdf",
+    "Proyecciones Radiológicas con Correlación Anatómica - Bontrager 7ed.pdf",
+    "Radiologia de Abdomen Federle.pdf",
+    "Radiologia de bolsillo Helms 3ed.pdf",
+    "Radiologia de Cerebro Osborn.pdf",
+    "Radiologia de Mamas.pdf",
+    "Radiologia del Torax Lloret.pdf",
+    "Radiologia procedimientos Intervencionistas.pdf",
+    "Radiología Básica - LANGE Michael Chen .pdf",
+    "Serie Radiologica Clinica - Los 100 Diagnosticos Principales en Adbomen.pdf"
+  ];
+
+    const separador = " || ";
+
+    const mezclar = (array) => array.sort(() => Math.random() - 0.5);
+
+    const inicializarCarrusel = () => {
+      const contenedor = document.getElementById('carrusel');
+      const palabrasMezcladas = mezclar([...palabras]);
+      const contenidoBase = palabrasMezcladas.join(separador) + separador;
+      contenedor.innerHTML = `
+        <div class="item-carrusel">${contenidoBase}</div>
+        <div class="item-carrusel">${contenidoBase}</div>
+      `;
+    };
+
+    /* ---------- OVERLAY DE ACCESO ---------- */
+    const overlay     = document.getElementById('accessOverlay');
+    const mainContent = document.getElementById('mainContent');
+    const passInput   = document.getElementById('passInput');
+    const accessBtn   = document.getElementById('accessBtn');
+    const errorMsg    = document.getElementById('errorMessage');
+
+    const CLAVES_VALIDAS = ["MED2026", "MEDICINA2026"]; // Cambia tu clave aquí
+
+    function entrar() {
+      const inputUser = passInput.value.trim().toUpperCase();
+      
+      if (CLAVES_VALIDAS.includes(inputUser)) {
+        overlay.style.opacity = '0';
+        setTimeout(() => {
+          overlay.style.display = 'none';
+          mainContent.classList.remove('content-hidden');
+          document.body.style.overflow = 'auto';
+          inicializarCarrusel();
+        }, 500);
+      } else {
+        errorMsg.style.opacity = '1';
+        passInput.value = '';
+        passInput.focus();
+      }
+    }
+
+    accessBtn.addEventListener('click', entrar);
+
+    // También permite presionar Enter para ingresar
+    passInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') entrar();
+    });
+
+    // Oculta el mensaje de error al volver a escribir
+    passInput.addEventListener('input', () => {
+      errorMsg.style.opacity = '0';
+    });
+
+    /* ---------- BÚSQUEDA EN TIEMPO REAL ---------- */
+    const searchInput   = document.getElementById('searchInput');
+    const cards         = document.querySelectorAll('.card');
+    const noResults     = document.getElementById('noResults');
+    const noResultsTerm = document.getElementById('noResultsTerm');
+    const resultCount   = document.getElementById('resultCount');
+
+    function normalize(str) {
+      return str.toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    }
+
+    searchInput.addEventListener('input', () => {
+      const query = normalize(searchInput.value.trim());
+      let visible = 0;
+
+      cards.forEach(card => {
+        const name = normalize(card.dataset.name || card.querySelector('.card-label').textContent);
+        const match = !query || name.includes(query);
+        card.style.display = match ? '' : 'none';
+        if (match) visible++;
+      });
+
+      noResults.style.display = visible === 0 ? 'block' : 'none';
+      noResultsTerm.textContent = searchInput.value.trim();
+
+      if (query) {
+        resultCount.textContent = `${visible} resultado${visible !== 1 ? 's' : ''} encontrado${visible !== 1 ? 's' : ''}`;
+      } else {
+        resultCount.textContent = '';
+      }
+    });
+  </script>
+
+</body>
+</html>
